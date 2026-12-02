@@ -1,6 +1,10 @@
 import { json, readDatabase, writeDatabase } from "../_lib/db.js";
 import { randomUUID } from "node:crypto";
 import { auth } from "../../../auth.js";
+import {
+  createActivityNotifications,
+  sendNotificationEmails,
+} from "../_lib/notifications.js";
 
 function validateProject(project) {
   if (!project || typeof project !== "object") {
@@ -40,6 +44,7 @@ export async function POST(request) {
   const created = {
     ...project,
     id: project.id || randomUUID(),
+    followers: [],
     owner: session.user.id,
     createdBy: session.user.id,
     title: project.title.trim(),
@@ -51,6 +56,13 @@ export async function POST(request) {
 
   database.projects ??= [];
   database.projects.push(created);
+  const { notifications, recipients } = createActivityNotifications(database, {
+    actorId: session.user.id,
+    entityType: "project",
+    action: "created",
+    entity: created,
+  });
   await writeDatabase(database);
+  await sendNotificationEmails(notifications, recipients);
   return json(created, 201);
 }

@@ -32,7 +32,7 @@ function AuthProvider({ children }) {
   }
 
   async function logOut() {
-    await signOut({ redirect: false });
+    await signOut({ redirectTo: "/signin" });
   }
 
   const value = {

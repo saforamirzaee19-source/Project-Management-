@@ -11,6 +11,7 @@ import {
 } from "../../services/projects.js";
 import { getTasks } from "../../services/tasks.js";
 import { getUsers } from "../../services/users.js";
+import { updateProjectFollow } from "../../services/follows.js";
 import matchesDateRange from "../../utils/matchesDateRange.js";
 import useCurrentUserId from "../../contexts/useCurrentUserId.js";
 import useDebouncedValue from "../../hooks/useDebouncedValue.js";
@@ -80,6 +81,12 @@ function ProjectsManager() {
     mutationFn: deleteProject,
     onSuccess: () =>
       queryClient.invalidateQueries({ queryKey: ["projects"] }),
+  });
+  const followMutation = useMutation({
+    mutationFn: ({ id, following }) => updateProjectFollow(id, following),
+    onSuccess: () =>
+      queryClient.invalidateQueries({ queryKey: ["projects"] }),
+    onError: (error) => setActionError(error.message),
   });
 
   const saving = createMutation.isPending || updateMutation.isPending;
@@ -348,6 +355,21 @@ function ProjectsManager() {
                       </td>
                       <td className="px-3 py-4">
                         <div className="flex justify-end gap-3">
+                          <button
+                            className="font-semibold underline underline-offset-2 disabled:opacity-50"
+                            disabled={followMutation.isPending}
+                            onClick={() =>
+                              followMutation.mutate({
+                                id: project.id,
+                                following: !project.followers?.includes(userId),
+                              })
+                            }
+                            type="button"
+                          >
+                            {project.followers?.includes(userId)
+                              ? "Unfollow"
+                              : "Follow"}
+                          </button>
                           <button
                             className="font-semibold underline underline-offset-2"
                             onClick={() => openEditModal(project)}

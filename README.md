@@ -25,9 +25,10 @@ root `db.json` file. Keep this file writable and persistent while the app runs.
 Passwords are salted and hashed with PBKDF2. Auth.js uses its Credentials
 provider with persistent, 30-day JWT cookies and records active sessions in
 `db.json`; signing out removes the corresponding session record. Protected
-pages and API reads require an authenticated session. Project, task, and
-sign-in form inputs are validated with Zod. Open a project from the projects
-page to view its details and related tasks at `/project/:id`.
+pages and API reads require an authenticated session. Registration, account,
+project, and task forms are validated with Zod; login checks credentials on
+the server without client-side password-strength validation. Open a project
+from the projects page to view its details and related tasks at `/project/:id`.
 
 The Next.js App Router and API handlers are in `src/app`, with shared
 components, views, services, and validation alongside them under `src/`.
@@ -50,6 +51,15 @@ administrator cannot be demoted.
 The Projects page can be filtered by project owner or member and by a due-date
 range. The Tasks page can be filtered by assignee or creator and by a due-date
 range; both lists also retain their text search filter.
+
+Project and task followers receive in-app and email notifications about
+changes, and administrators receive notifications for all changes except
+actions they perform themselves. Following a project also follows its tasks,
+including tasks created later; task creators follow their task automatically.
+In-app notifications are available from the Notifications page. To enable
+email delivery, add `RESEND_API_KEY`, a verified `RESEND_FROM_EMAIL`, and
+`APP_URL` to `.env.local`; the app logs email delivery failures while keeping
+the in-app notification available.
 
 ## Other commands
 

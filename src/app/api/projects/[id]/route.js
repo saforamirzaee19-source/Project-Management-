@@ -1,5 +1,9 @@
 import { json, readDatabase, writeDatabase } from "../../_lib/db.js";
 import { auth } from "../../../../auth.js";
+import {
+  createActivityNotifications,
+  sendNotificationEmails,
+} from "../../_lib/notifications.js";
 
 export async function PUT(request, { params }) {
   const session = await auth();
@@ -23,6 +27,7 @@ export async function PUT(request, { params }) {
   database.projects[index] = {
     ...previous,
     ...project,
+    followers: Array.isArray(previous.followers) ? previous.followers : [],
     title: project.title.trim(),
     updatedAt: now,
     completedAt:
@@ -30,7 +35,14 @@ export async function PUT(request, { params }) {
         ? previous.completedAt || now
         : null,
   };
+  const { notifications, recipients } = createActivityNotifications(database, {
+    actorId: session.user.id,
+    entityType: "project",
+    action: "updated",
+    entity: database.projects[index],
+  });
   await writeDatabase(database);
+  await sendNotificationEmails(notifications, recipients);
   return json(database.projects[index]);
 }
 
@@ -49,9 +61,19 @@ export async function DELETE(request, { params }) {
     );
   }
 
+  const project = database.projects.find(
+    (candidate) => String(candidate.id) === String(id),
+  );
+  const { notifications, recipients } = createActivityNotifications(database, {
+    actorId: session.user.id,
+    entityType: "project",
+    action: "deleted",
+    entity: project,
+  });
   database.projects = database.projects.filter(
     (project) => String(project.id) !== String(id),
   );
   await writeDatabase(database);
+  await sendNotificationEmails(notifications, recipients);
   return new Response(null, { status: 204 });
 }
