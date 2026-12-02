@@ -10,18 +10,26 @@ import {
   updateProject,
 } from "../../services/projects.js";
 import { getTasks } from "../../services/tasks.js";
+import { getUsers } from "../../services/users.js";
 import useCurrentUserId from "../../contexts/useCurrentUserId.js";
 import useDebouncedValue from "../../hooks/useDebouncedValue.js";
 import matchesFilter from "../../utils/matchesFilter.js";
 import LoadingState from "../LoadingState.jsx";
 import ProjectModal from "./ProjectModal.jsx";
 
-function formatUserId(value, currentUserId) {
+function formatUserId(value, currentUserId, users) {
   if (!value) {
     return "—";
   }
 
-  return value === currentUserId ? "You" : `${value.slice(0, 12)}…`;
+  if (value === currentUserId) {
+    return "You";
+  }
+
+  return (
+    users.find((user) => String(user.userId) === String(value))?.displayName ??
+    "Unknown user"
+  );
 }
 
 function formatDate(value) {
@@ -40,9 +48,15 @@ function ProjectsManager() {
     queryKey: ["projects"],
     queryFn: ({ signal }) => getProjects(signal),
   });
+  const usersQuery = useQuery({
+    queryKey: ["users"],
+    queryFn: ({ signal }) => getUsers(signal),
+  });
   const projects = projectsQuery.data ?? [];
+  const users = usersQuery.data ?? [];
   const [filter, setFilter] = useState("");
   const debouncedFilter = useDebouncedValue(filter);
+  const [userFilter, setUserFilter] = useState("");
   const [modalProject, setModalProject] = useState(null);
   const [modalOpen, setModalOpen] = useState(false);
   const [modalError, setModalError] = useState("");
@@ -66,9 +80,18 @@ function ProjectsManager() {
 
   const saving = createMutation.isPending || updateMutation.isPending;
   const normalizedFilter = debouncedFilter.trim().toLocaleLowerCase();
-  const filteredProjects = normalizedFilter
-    ? projects.filter((project) => matchesFilter(project, normalizedFilter))
-    : projects;
+  const filteredProjects = projects.filter((project) => {
+    const matchesText =
+      !normalizedFilter || matchesFilter(project, normalizedFilter);
+    const projectUsers = [
+      project.owner || project.createdBy,
+      ...(Array.isArray(project.members) ? project.members : []),
+    ];
+    const matchesUser =
+      !userFilter ||
+      projectUsers.some((projectUser) => String(projectUser) === userFilter);
+    return matchesText && matchesUser;
+  });
 
   function openCreateModal() {
     setModalProject(null);
@@ -192,7 +215,11 @@ function ProjectsManager() {
               Try again
             </button>
           </div>
-        ) : projectsQuery.isPending ? (
+        ) : usersQuery.isError ? (
+          <p className="mt-5 text-red-700" role="alert">
+            Couldn’t load users for project filtering: {usersQuery.error.message}
+          </p>
+        ) : projectsQuery.isPending || usersQuery.isPending ? (
           <div className="mt-5">
             <LoadingState label="Loading projects…" />
           </div>
@@ -203,16 +230,33 @@ function ProjectsManager() {
                 {actionError}
               </p>
             )}
-            <label className="mt-5 block max-w-md text-sm font-semibold">
-              Filter projects
-              <input
-                className="mt-2 w-full rounded-xl border border-[#6B352A]/30 px-4 py-3 font-normal outline-none focus:border-[#6B352A]"
-                onChange={(event) => setFilter(event.target.value)}
-                placeholder="Search any project field"
-                type="search"
-                value={filter}
-              />
-            </label>
+            <div className="mt-5 grid max-w-3xl gap-4 sm:grid-cols-2">
+              <label className="block text-sm font-semibold">
+                Filter projects
+                <input
+                  className="mt-2 w-full rounded-xl border border-[#6B352A]/30 px-4 py-3 font-normal outline-none focus:border-[#6B352A]"
+                  onChange={(event) => setFilter(event.target.value)}
+                  placeholder="Search any project field"
+                  type="search"
+                  value={filter}
+                />
+              </label>
+              <label className="block text-sm font-semibold">
+                Filter by user with project access
+                <select
+                  className="mt-2 w-full rounded-xl border border-[#6B352A]/30 bg-white px-4 py-3 font-normal outline-none focus:border-[#6B352A]"
+                  onChange={(event) => setUserFilter(event.target.value)}
+                  value={userFilter}
+                >
+                  <option value="">All users</option>
+                  {users.map((user) => (
+                    <option key={user.userId} value={user.userId}>
+                      {user.displayName}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            </div>
             <div className="mt-5 overflow-x-auto">
               <table className="w-full min-w-[980px] border-collapse text-left text-sm">
                 <thead>
@@ -263,13 +307,16 @@ function ProjectsManager() {
                           {formatUserId(
                             project.owner || project.createdBy || userId,
                             userId,
+                            users,
                           )}
                         </span>
                       </td>
                       <td className="px-3 py-4">
                         {project.members?.length
                           ? project.members
-                              .map((member) => formatUserId(member, userId))
+                              .map((member) =>
+                                formatUserId(member, userId, users),
+                              )
                               .join(", ")
                           : "—"}
                       </td>

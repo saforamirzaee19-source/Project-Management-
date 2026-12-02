@@ -33,15 +33,27 @@ The Next.js App Router and API handlers are in `src/app`, with shared
 components, views, services, and validation alongside them under `src/`.
 
 Users can create an account, sign in, and update their name, email, or password
-from `/account`. New accounts are always regular users. To bootstrap the first
-administrator, register the account, stop the development server, and set that
-account's `"role"` to `"admin"` in the `accounts` array in `db.json`. After
-restarting the app, administrators can grant or remove administrator access at
-`/admin`. Role changes are checked on the server; users cannot change their own
-role, and the last administrator cannot be demoted.
+from `/account`. New accounts are always regular users. To bootstrap or
+migrate an existing account to administrator, register it in the app, then run
+the following from the project root after stopping the dev server to avoid
+concurrent writes to the JSON database:
+
+```sh
+npm run admin:promote -- admin@example.com
+```
+
+The command updates that account's role in `db.json`; administrators can grant
+or remove administrator access for other users at `/admin`. Role changes are
+checked on the server; users cannot change their own role, and the last
+administrator cannot be demoted.
+
+The Projects page can be filtered by project owner or member. The Tasks page
+can be filtered by assignee or creator; both lists also retain their text
+search filter.
 
 ## Other commands
 
 - `npm run lint` checks the source files.
 - `npm run build` creates the production build.
 - `npm run preview` serves the production build (run `npm run build` first).
+- `npm run admin:promote -- <email>` promotes an existing account to admin.

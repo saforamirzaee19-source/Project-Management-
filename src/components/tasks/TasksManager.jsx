@@ -68,16 +68,21 @@ function TasksManager({ projectId }) {
   );
   const taskById = new Map(tasks.map((task) => [String(task.id), task]));
   const [filter, setFilter] = useState("");
+  const [userFilter, setUserFilter] = useState("");
   const debouncedFilter = useDebouncedValue(filter);
   const normalizedFilter = debouncedFilter.trim().toLocaleLowerCase();
-  const filteredTasks = normalizedFilter
-    ? tasks.filter((task) => {
-        const project = projectById.get(String(task.projectId));
-        const parentTask = taskById.get(String(task.parentId));
-
-        return matchesFilter([task, project, parentTask], normalizedFilter);
-      })
-    : tasks;
+  const filteredTasks = tasks.filter((task) => {
+    const project = projectById.get(String(task.projectId));
+    const parentTask = taskById.get(String(task.parentId));
+    const matchesText =
+      !normalizedFilter ||
+      matchesFilter([task, project, parentTask], normalizedFilter);
+    const matchesUser =
+      !userFilter ||
+      String(task.assignee) === userFilter ||
+      String(task.createdBy) === userFilter;
+    return matchesText && matchesUser;
+  });
   const groupedTasksByProject = new Map();
   for (const task of filteredTasks) {
     const projectKey = String(task.projectId ?? "");
@@ -268,16 +273,33 @@ function TasksManager({ projectId }) {
               {actionError}
             </p>
           )}
-          <label className="mt-5 block max-w-md text-sm font-semibold">
-            Filter tasks
-            <input
-              className="mt-2 w-full rounded-xl border border-[#6B352A]/30 px-4 py-3 font-normal outline-none focus:border-[#6B352A]"
-              onChange={(event) => setFilter(event.target.value)}
-              placeholder="Search any task field"
-              type="search"
-              value={filter}
-            />
-          </label>
+          <div className="mt-5 grid max-w-3xl gap-4 sm:grid-cols-2">
+            <label className="block text-sm font-semibold">
+              Filter tasks
+              <input
+                className="mt-2 w-full rounded-xl border border-[#6B352A]/30 px-4 py-3 font-normal outline-none focus:border-[#6B352A]"
+                onChange={(event) => setFilter(event.target.value)}
+                placeholder="Search any task field"
+                type="search"
+                value={filter}
+              />
+            </label>
+            <label className="block text-sm font-semibold">
+              Filter by assignee or creator
+              <select
+                className="mt-2 w-full rounded-xl border border-[#6B352A]/30 bg-white px-4 py-3 font-normal outline-none focus:border-[#6B352A]"
+                onChange={(event) => setUserFilter(event.target.value)}
+                value={userFilter}
+              >
+                <option value="">All users</option>
+                {users.map((user) => (
+                  <option key={user.userId} value={user.userId}>
+                    {user.displayName}
+                  </option>
+                ))}
+              </select>
+            </label>
+          </div>
           <div className="mt-5 overflow-x-auto">
             <table className="w-full min-w-[1500px] border-collapse text-left text-sm">
               <thead>
