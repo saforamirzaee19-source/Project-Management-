@@ -5,6 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "node scripts/dev.js",
+    "admin:promote": "node scripts/promote-admin.js",
     "build": "next build",
     "lint": "eslint .",
     "preview": "next start"

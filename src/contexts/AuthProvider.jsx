@@ -38,7 +38,8 @@ function AuthProvider({ children }) {
   const value = {
     displayName: session?.user?.name ?? null,
     email: session?.user?.email ?? null,
-    isAuthenticated: status === "authenticated",
+    role: session?.user?.role ?? "user",
+    isAuthenticated: status === "authenticated" && Boolean(session?.user?.id),
     isLoading: status === "loading",
     createAccount,
     signIn: authenticate,

@@ -12,6 +12,7 @@ import {
   updateTask,
 } from "../../services/tasks.js";
 import { getProjects } from "../../services/projects.js";
+import { getUsers } from "../../services/users.js";
 import LoadingState from "../LoadingState.jsx";
 import TaskModal from "./TaskModal.jsx";
 
@@ -24,12 +25,19 @@ function formatDate(value) {
   return Number.isNaN(date.getTime()) ? "—" : date.toLocaleString();
 }
 
-function formatUserId(value, currentUserId) {
+function formatUserId(value, currentUserId, users) {
   if (!value) {
     return "—";
   }
 
-  return value === currentUserId ? "You" : `${value.slice(0, 12)}…`;
+  if (value === currentUserId) {
+    return "You";
+  }
+
+  return (
+    users.find((user) => String(user.userId) === String(value))?.displayName ??
+    "Unknown user"
+  );
 }
 
 function TasksManager({ projectId }) {
@@ -45,26 +53,36 @@ function TasksManager({ projectId }) {
     queryKey: ["projects"],
     queryFn: ({ signal }) => getProjects(signal),
   });
+  const usersQuery = useQuery({
+    queryKey: ["users"],
+    queryFn: ({ signal }) => getUsers(signal),
+  });
   const allTasks = tasksQuery.data ?? [];
   const tasks = scopedProjectId
     ? allTasks.filter((task) => String(task.projectId) === scopedProjectId)
     : allTasks;
   const projects = projectsQuery.data ?? [];
+  const users = usersQuery.data ?? [];
   const projectById = new Map(
     projects.map((project) => [String(project.id), project]),
   );
   const taskById = new Map(tasks.map((task) => [String(task.id), task]));
   const [filter, setFilter] = useState("");
+  const [userFilter, setUserFilter] = useState("");
   const debouncedFilter = useDebouncedValue(filter);
   const normalizedFilter = debouncedFilter.trim().toLocaleLowerCase();
-  const filteredTasks = normalizedFilter
-    ? tasks.filter((task) => {
-        const project = projectById.get(String(task.projectId));
-        const parentTask = taskById.get(String(task.parentId));
-
-        return matchesFilter([task, project, parentTask], normalizedFilter);
-      })
-    : tasks;
+  const filteredTasks = tasks.filter((task) => {
+    const project = projectById.get(String(task.projectId));
+    const parentTask = taskById.get(String(task.parentId));
+    const matchesText =
+      !normalizedFilter ||
+      matchesFilter([task, project, parentTask], normalizedFilter);
+    const matchesUser =
+      !userFilter ||
+      String(task.assignee) === userFilter ||
+      String(task.createdBy) === userFilter;
+    return matchesText && matchesUser;
+  });
   const groupedTasksByProject = new Map();
   for (const task of filteredTasks) {
     const projectKey = String(task.projectId ?? "");
@@ -238,7 +256,13 @@ function TasksManager({ projectId }) {
           Couldn’t load projects for task assignment:{" "}
           {projectsQuery.error.message}
         </p>
-      ) : tasksQuery.isPending || projectsQuery.isPending ? (
+      ) : usersQuery.isError ? (
+        <p className="mt-5 text-red-700" role="alert">
+          Couldn’t load users for task assignment: {usersQuery.error.message}
+        </p>
+      ) : tasksQuery.isPending ||
+        projectsQuery.isPending ||
+        usersQuery.isPending ? (
         <div className="mt-5">
           <LoadingState label="Loading tasks…" />
         </div>
@@ -249,16 +273,33 @@ function TasksManager({ projectId }) {
               {actionError}
             </p>
           )}
-          <label className="mt-5 block max-w-md text-sm font-semibold">
-            Filter tasks
-            <input
-              className="mt-2 w-full rounded-xl border border-[#6B352A]/30 px-4 py-3 font-normal outline-none focus:border-[#6B352A]"
-              onChange={(event) => setFilter(event.target.value)}
-              placeholder="Search any task field"
-              type="search"
-              value={filter}
-            />
-          </label>
+          <div className="mt-5 grid max-w-3xl gap-4 sm:grid-cols-2">
+            <label className="block text-sm font-semibold">
+              Filter tasks
+              <input
+                className="mt-2 w-full rounded-xl border border-[#6B352A]/30 px-4 py-3 font-normal outline-none focus:border-[#6B352A]"
+                onChange={(event) => setFilter(event.target.value)}
+                placeholder="Search any task field"
+                type="search"
+                value={filter}
+              />
+            </label>
+            <label className="block text-sm font-semibold">
+              Filter by assignee or creator
+              <select
+                className="mt-2 w-full rounded-xl border border-[#6B352A]/30 bg-white px-4 py-3 font-normal outline-none focus:border-[#6B352A]"
+                onChange={(event) => setUserFilter(event.target.value)}
+                value={userFilter}
+              >
+                <option value="">All users</option>
+                {users.map((user) => (
+                  <option key={user.userId} value={user.userId}>
+                    {user.displayName}
+                  </option>
+                ))}
+              </select>
+            </label>
+          </div>
           <div className="mt-5 overflow-x-auto">
             <table className="w-full min-w-[1500px] border-collapse text-left text-sm">
               <thead>
@@ -323,8 +364,8 @@ function TasksManager({ projectId }) {
                           </th>
                           <td className="px-3 py-4">{task.priority || "—"}</td>
                           <td className="px-3 py-4">{task.status || "—"}</td>
-                          <td className="px-3 py-4" title={task.assignee}>
-                            {formatUserId(task.assignee, userId)}
+                          <td className="px-3 py-4">
+                            {formatUserId(task.assignee, userId, users)}
                           </td>
                           <td className="px-3 py-4">
                             {project?.title || project?.name || "—"}
@@ -335,8 +376,8 @@ function TasksManager({ projectId }) {
                           <td className="whitespace-nowrap px-3 py-4">
                             {formatDate(task.dueDate)}
                           </td>
-                          <td className="px-3 py-4" title={task.createdBy}>
-                            {formatUserId(task.createdBy, userId)}
+                          <td className="px-3 py-4">
+                            {formatUserId(task.createdBy, userId, users)}
                           </td>
                           <td className="whitespace-nowrap px-3 py-4">
                             {formatDate(task.createdAt)}
@@ -391,6 +432,7 @@ function TasksManager({ projectId }) {
           onClose={closeModal}
           onSave={handleSave}
           projects={projects}
+          users={users}
           projectId={scopedProjectId}
           saving={saving}
           task={modalTask}
