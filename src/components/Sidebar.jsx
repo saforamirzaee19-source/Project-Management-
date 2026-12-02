@@ -8,6 +8,7 @@ const tabs = [
   { label: "Overview", to: "/dashboard" },
   { label: "My tasks", to: "/tasks" },
   { label: "Projects", to: "/projects" },
+  { label: "Notifications", to: "/notifications" },
 ];
 
 function Sidebar() {

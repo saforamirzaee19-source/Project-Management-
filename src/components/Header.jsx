@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import useAuth from "../contexts/useAuth.js";
+import NotificationBell from "./NotificationBell.jsx";
 
 function Header({ page = "home" }) {
   const {
@@ -18,6 +19,7 @@ function Header({ page = "home" }) {
     "project",
     "tasks",
     "admin",
+    "notifications",
   ].includes(page);
   const displayName = accountName || email?.split("@")[0] || "there";
   const headerClass =
@@ -44,12 +46,15 @@ function Header({ page = "home" }) {
                       ? "Account"
                       : page === "admin"
                         ? "Admin"
-                        : "Dashboard"}
+                        : page === "notifications"
+                          ? "Notifications"
+                          : "Dashboard"}
           </h1>
           <div className="flex items-center gap-3">
             <span className="hidden text-sm sm:inline">
                 Welcome, {displayName}
             </span>
+            <NotificationBell />
             <Link
                 className="rounded-full border border-[#6B352A]/30 px-4 py-2 text-sm font-semibold transition hover:bg-[#FFF1A6]"
                 href="/account"

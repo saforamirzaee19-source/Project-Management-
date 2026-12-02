@@ -2,6 +2,10 @@ import { json, readDatabase, writeDatabase } from "../_lib/db.js";
 import { randomUUID } from "node:crypto";
 import { auth } from "../../../auth.js";
 import { validateAssignee } from "../_lib/tasks.js";
+import {
+  createActivityNotifications,
+  sendNotificationEmails,
+} from "../_lib/notifications.js";
 
 function validateTask(task, projects) {
   if (!task || typeof task !== "object") {
@@ -65,6 +69,7 @@ export async function POST(request) {
   const created = {
     ...task,
     id: task.id || randomUUID(),
+    followers: [session.user.id],
     createdBy: session.user.id,
     title: task.title.trim(),
     assignee: typeof task.assignee === "string" ? task.assignee.trim() : "",
@@ -75,6 +80,13 @@ export async function POST(request) {
 
   database.tasks ??= [];
   database.tasks.push(created);
+  const { notifications, recipients } = createActivityNotifications(database, {
+    actorId: session.user.id,
+    entityType: "task",
+    action: "created",
+    entity: created,
+  });
   await writeDatabase(database);
+  await sendNotificationEmails(notifications, recipients);
   return json(created, 201);
 }

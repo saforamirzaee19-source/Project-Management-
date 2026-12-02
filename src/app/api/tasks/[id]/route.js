@@ -1,6 +1,10 @@
 import { json, readDatabase, writeDatabase } from "../../_lib/db.js";
 import { auth } from "../../../../auth.js";
 import { validateAssignee } from "../../_lib/tasks.js";
+import {
+  createActivityNotifications,
+  sendNotificationEmails,
+} from "../../_lib/notifications.js";
 
 export async function PUT(request, { params }) {
   const session = await auth();
@@ -55,6 +59,11 @@ export async function PUT(request, { params }) {
   database.tasks[index] = {
     ...previous,
     ...task,
+    followers: Array.isArray(previous.followers)
+      ? previous.followers
+      : previous.createdBy
+        ? [previous.createdBy]
+        : [],
     title: task.title.trim(),
     assignee:
       typeof task.assignee === "string"
@@ -66,7 +75,14 @@ export async function PUT(request, { params }) {
     completedAt:
       task.status === "Completed" ? previous.completedAt || now : null,
   };
+  const { notifications, recipients } = createActivityNotifications(database, {
+    actorId: session.user.id,
+    entityType: "task",
+    action: "updated",
+    entity: database.tasks[index],
+  });
   await writeDatabase(database);
+  await sendNotificationEmails(notifications, recipients);
   return json(database.tasks[index]);
 }
 
@@ -85,9 +101,19 @@ export async function DELETE(request, { params }) {
     );
   }
 
+  const task = database.tasks.find(
+    (candidate) => String(candidate.id) === String(id),
+  );
+  const { notifications, recipients } = createActivityNotifications(database, {
+    actorId: session.user.id,
+    entityType: "task",
+    action: "deleted",
+    entity: task,
+  });
   database.tasks = database.tasks.filter(
     (task) => String(task.id) !== String(id),
   );
   await writeDatabase(database);
+  await sendNotificationEmails(notifications, recipients);
   return new Response(null, { status: 204 });
 }

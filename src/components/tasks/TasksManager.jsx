@@ -13,6 +13,7 @@ import {
 } from "../../services/tasks.js";
 import { getProjects } from "../../services/projects.js";
 import { getUsers } from "../../services/users.js";
+import { updateTaskFollow } from "../../services/follows.js";
 import LoadingState from "../LoadingState.jsx";
 import DateRangeFilter from "../DateRangeFilter.jsx";
 import TaskModal from "./TaskModal.jsx";
@@ -131,6 +132,11 @@ function TasksManager({ projectId }) {
   const deleteMutation = useMutation({
     mutationFn: deleteTask,
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ["tasks"] }),
+  });
+  const followMutation = useMutation({
+    mutationFn: ({ id, following }) => updateTaskFollow(id, following),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["tasks"] }),
+    onError: (error) => setActionError(error.message),
   });
   const saving = createMutation.isPending || updateMutation.isPending;
 
@@ -367,6 +373,13 @@ function TasksManager({ projectId }) {
                       const parentTask = taskById.get(
                         String(task.parentId),
                       );
+                      const isFollowingProject =
+                        project?.followers?.includes(userId) ?? false;
+                      const isFollowingTask = Array.isArray(task.followers)
+                        ? task.followers.includes(userId)
+                        : task.createdBy === userId;
+                      const followingViaProject =
+                        isFollowingProject && !isFollowingTask;
 
                       return (
                         <tr key={task.id}>
@@ -401,6 +414,31 @@ function TasksManager({ projectId }) {
                           </td>
                           <td className="px-3 py-4">
                             <div className="flex gap-3">
+                              <button
+                                className="font-semibold underline underline-offset-2 disabled:opacity-50"
+                                disabled={
+                                  followMutation.isPending ||
+                                  followingViaProject
+                                }
+                                onClick={() =>
+                                  followMutation.mutate({
+                                    id: task.id,
+                                    following: !isFollowingTask,
+                                  })
+                                }
+                                title={
+                                  followingViaProject
+                                    ? "Following because you follow this project."
+                                    : undefined
+                                }
+                                type="button"
+                              >
+                                {followingViaProject
+                                  ? "Following via project"
+                                  : isFollowingTask
+                                    ? "Unfollow"
+                                    : "Follow"}
+                              </button>
                               <button
                                 className="font-semibold underline underline-offset-2"
                                 onClick={() => openEditModal(task)}
