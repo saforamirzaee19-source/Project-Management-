@@ -1,6 +1,23 @@
 {
-  "accounts": [],
-  "sessions": [],
+  "accounts": [
+    {
+      "userId": "user-ca533dda-ca34-49eb-8789-98356337dad2",
+      "displayName": "Sadaf",
+      "email": "sadafsahar02@gmail.com",
+      "role": "user",
+      "passwordSalt": "203b7be031a06506af62f6c570c3bcb5",
+      "passwordHash": "7f1756ebbf3c1fce6b232d7dda94833134c6d41a0647db28392d6f99bc73a5b2"
+    }
+  ],
+  "sessions": [
+    {
+      "sessionId": "f601244d-d6ca-4660-a05d-710b53cd2cb0",
+      "userId": "user-ca533dda-ca34-49eb-8789-98356337dad2",
+      "createdAt": "2026-12-02T05:29:56.153Z",
+      "lastActiveAt": "2026-12-02T05:29:56.153Z",
+      "expiresAt": "2027-01-01T05:29:56.153Z"
+    }
+  ],
   "tasks": [
     {
       "title": "Plan the next team meeting",

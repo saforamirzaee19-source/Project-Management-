@@ -14,7 +14,9 @@ import {
 import { getProjects } from "../../services/projects.js";
 import { getUsers } from "../../services/users.js";
 import LoadingState from "../LoadingState.jsx";
+import DateRangeFilter from "../DateRangeFilter.jsx";
 import TaskModal from "./TaskModal.jsx";
+import matchesDateRange from "../../utils/matchesDateRange.js";
 
 function formatDate(value) {
   if (!value) {
@@ -69,6 +71,8 @@ function TasksManager({ projectId }) {
   const taskById = new Map(tasks.map((task) => [String(task.id), task]));
   const [filter, setFilter] = useState("");
   const [userFilter, setUserFilter] = useState("");
+  const [fromDate, setFromDate] = useState("");
+  const [toDate, setToDate] = useState("");
   const debouncedFilter = useDebouncedValue(filter);
   const normalizedFilter = debouncedFilter.trim().toLocaleLowerCase();
   const filteredTasks = tasks.filter((task) => {
@@ -81,7 +85,8 @@ function TasksManager({ projectId }) {
       !userFilter ||
       String(task.assignee) === userFilter ||
       String(task.createdBy) === userFilter;
-    return matchesText && matchesUser;
+    const matchesDate = matchesDateRange(task.dueDate, fromDate, toDate);
+    return matchesText && matchesUser && matchesDate;
   });
   const groupedTasksByProject = new Map();
   for (const task of filteredTasks) {
@@ -273,7 +278,7 @@ function TasksManager({ projectId }) {
               {actionError}
             </p>
           )}
-          <div className="mt-5 grid max-w-3xl gap-4 sm:grid-cols-2">
+          <div className="mt-5 grid max-w-6xl gap-4 sm:grid-cols-2 lg:grid-cols-4">
             <label className="block text-sm font-semibold">
               Filter tasks
               <input
@@ -299,6 +304,12 @@ function TasksManager({ projectId }) {
                 ))}
               </select>
             </label>
+            <DateRangeFilter
+              fromDate={fromDate}
+              onFromDateChange={setFromDate}
+              onToDateChange={setToDate}
+              toDate={toDate}
+            />
           </div>
           <div className="mt-5 overflow-x-auto">
             <table className="w-full min-w-[1500px] border-collapse text-left text-sm">

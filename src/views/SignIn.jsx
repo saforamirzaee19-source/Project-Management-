@@ -7,7 +7,6 @@ import Header from "../components/Header.jsx";
 import useAuth from "../contexts/useAuth.js";
 import {
   getFieldErrors,
-  signInFormSchema,
   signUpFormSchema,
 } from "../validation/forms.js";
 
@@ -32,13 +31,15 @@ function SignIn() {
       email: formData.get("email"),
       password: formData.get("password"),
     };
-    const schema = isSigningUp ? signUpFormSchema : signInFormSchema;
-    const result = schema.safeParse(formValues);
-
-    if (!result.success) {
-      setFieldErrors(getFieldErrors(result.error.issues));
-      setAuthError("");
-      return;
+    let submitData = formValues;
+    if (isSigningUp) {
+      const result = signUpFormSchema.safeParse(formValues);
+      if (!result.success) {
+        setFieldErrors(getFieldErrors(result.error.issues));
+        setAuthError("");
+        return;
+      }
+      submitData = result.data;
     }
 
     setFieldErrors({});
@@ -46,9 +47,9 @@ function SignIn() {
     setIsSubmitting(true);
     try {
       if (isSigningUp) {
-        await createAccount(result.data);
+        await createAccount(submitData);
       } else {
-        await signIn(result.data.email, result.data.password);
+        await signIn(formValues.email, formValues.password);
       }
       router.replace("/dashboard");
     } catch (error) {

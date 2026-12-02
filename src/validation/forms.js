@@ -100,11 +100,6 @@ const displayNameSchema = z
   .min(1, "Enter your name.")
   .max(80, "Use 80 characters or fewer.");
 
-export const signInFormSchema = z.object({
-  email: emailSchema,
-  password: z.string(),
-});
-
 export const signUpFormSchema = z.object({
   displayName: displayNameSchema,
   email: emailSchema,

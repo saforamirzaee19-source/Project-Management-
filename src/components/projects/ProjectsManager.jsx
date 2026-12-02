@@ -11,10 +11,12 @@ import {
 } from "../../services/projects.js";
 import { getTasks } from "../../services/tasks.js";
 import { getUsers } from "../../services/users.js";
+import matchesDateRange from "../../utils/matchesDateRange.js";
 import useCurrentUserId from "../../contexts/useCurrentUserId.js";
 import useDebouncedValue from "../../hooks/useDebouncedValue.js";
 import matchesFilter from "../../utils/matchesFilter.js";
 import LoadingState from "../LoadingState.jsx";
+import DateRangeFilter from "../DateRangeFilter.jsx";
 import ProjectModal from "./ProjectModal.jsx";
 
 function formatUserId(value, currentUserId, users) {
@@ -57,6 +59,8 @@ function ProjectsManager() {
   const [filter, setFilter] = useState("");
   const debouncedFilter = useDebouncedValue(filter);
   const [userFilter, setUserFilter] = useState("");
+  const [fromDate, setFromDate] = useState("");
+  const [toDate, setToDate] = useState("");
   const [modalProject, setModalProject] = useState(null);
   const [modalOpen, setModalOpen] = useState(false);
   const [modalError, setModalError] = useState("");
@@ -90,7 +94,8 @@ function ProjectsManager() {
     const matchesUser =
       !userFilter ||
       projectUsers.some((projectUser) => String(projectUser) === userFilter);
-    return matchesText && matchesUser;
+    const matchesDate = matchesDateRange(project.dueDate, fromDate, toDate);
+    return matchesText && matchesUser && matchesDate;
   });
 
   function openCreateModal() {
@@ -230,7 +235,7 @@ function ProjectsManager() {
                 {actionError}
               </p>
             )}
-            <div className="mt-5 grid max-w-3xl gap-4 sm:grid-cols-2">
+            <div className="mt-5 grid max-w-6xl gap-4 sm:grid-cols-2 lg:grid-cols-4">
               <label className="block text-sm font-semibold">
                 Filter projects
                 <input
@@ -256,9 +261,15 @@ function ProjectsManager() {
                   ))}
                 </select>
               </label>
+              <DateRangeFilter
+                fromDate={fromDate}
+                onFromDateChange={setFromDate}
+                onToDateChange={setToDate}
+                toDate={toDate}
+              />
             </div>
             <div className="mt-5 overflow-x-auto">
-              <table className="w-full min-w-[980px] border-collapse text-left text-sm">
+              <table className="w-full min-w-[1100px] border-collapse text-left text-sm">
                 <thead>
                   <tr className="border-b border-[#6B352A]/15 text-[#6B352A]/70">
                     <th className="px-3 py-3 font-semibold" scope="col">
@@ -269,6 +280,9 @@ function ProjectsManager() {
                     </th>
                     <th className="px-3 py-3 font-semibold" scope="col">
                       Members
+                    </th>
+                    <th className="px-3 py-3 font-semibold" scope="col">
+                      Due date
                     </th>
                     <th className="px-3 py-3 font-semibold" scope="col">
                       Created at
@@ -321,6 +335,9 @@ function ProjectsManager() {
                           : "—"}
                       </td>
                       <td className="whitespace-nowrap px-3 py-4">
+                        {project.dueDate || "—"}
+                      </td>
+                      <td className="whitespace-nowrap px-3 py-4">
                         {formatDate(project.createdAt)}
                       </td>
                       <td className="whitespace-nowrap px-3 py-4">
@@ -351,7 +368,7 @@ function ProjectsManager() {
                   ))}
                   {filteredProjects.length === 0 && (
                     <tr>
-                      <td className="px-3 py-8 text-center" colSpan={7}>
+                      <td className="px-3 py-8 text-center" colSpan={8}>
                         {projects.length === 0
                           ? "No projects yet. Create one to get started."
                           : "No projects match this filter."}
