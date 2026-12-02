@@ -39,7 +39,7 @@ function AuthProvider({ children }) {
     displayName: session?.user?.name ?? null,
     email: session?.user?.email ?? null,
     role: session?.user?.role ?? "user",
-    isAuthenticated: status === "authenticated",
+    isAuthenticated: status === "authenticated" && Boolean(session?.user?.id),
     isLoading: status === "loading",
     createAccount,
     signIn: authenticate,

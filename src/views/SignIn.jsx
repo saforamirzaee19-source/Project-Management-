@@ -142,7 +142,9 @@ function SignIn() {
                 aria-describedby={
                   fieldErrors.password
                     ? "signin-password-error"
-                    : "password-help"
+                    : isSigningUp
+                      ? "password-help"
+                      : undefined
                 }
                 aria-invalid={Boolean(fieldErrors.password)}
               />
@@ -151,10 +153,12 @@ function SignIn() {
               id="signin-password-error"
               message={fieldErrors.password}
             />
-            <p id="password-help" className="-mt-3 text-xs">
-              At least 8 characters, with an uppercase letter, a number, and a
-              symbol.
-            </p>
+            {isSigningUp && (
+              <p id="password-help" className="-mt-3 text-xs">
+                At least 8 characters, with an uppercase letter, a number, and
+                a symbol.
+              </p>
+            )}
 
             {authError && (
               <p className="text-sm text-red-700" role="alert">

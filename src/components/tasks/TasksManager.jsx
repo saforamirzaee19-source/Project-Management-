@@ -12,6 +12,7 @@ import {
   updateTask,
 } from "../../services/tasks.js";
 import { getProjects } from "../../services/projects.js";
+import { getUsers } from "../../services/users.js";
 import LoadingState from "../LoadingState.jsx";
 import TaskModal from "./TaskModal.jsx";
 
@@ -24,12 +25,19 @@ function formatDate(value) {
   return Number.isNaN(date.getTime()) ? "—" : date.toLocaleString();
 }
 
-function formatUserId(value, currentUserId) {
+function formatUserId(value, currentUserId, users) {
   if (!value) {
     return "—";
   }
 
-  return value === currentUserId ? "You" : `${value.slice(0, 12)}…`;
+  if (value === currentUserId) {
+    return "You";
+  }
+
+  return (
+    users.find((user) => String(user.userId) === String(value))?.displayName ??
+    "Unknown user"
+  );
 }
 
 function TasksManager({ projectId }) {
@@ -45,11 +53,16 @@ function TasksManager({ projectId }) {
     queryKey: ["projects"],
     queryFn: ({ signal }) => getProjects(signal),
   });
+  const usersQuery = useQuery({
+    queryKey: ["users"],
+    queryFn: ({ signal }) => getUsers(signal),
+  });
   const allTasks = tasksQuery.data ?? [];
   const tasks = scopedProjectId
     ? allTasks.filter((task) => String(task.projectId) === scopedProjectId)
     : allTasks;
   const projects = projectsQuery.data ?? [];
+  const users = usersQuery.data ?? [];
   const projectById = new Map(
     projects.map((project) => [String(project.id), project]),
   );
@@ -238,7 +251,13 @@ function TasksManager({ projectId }) {
           Couldn’t load projects for task assignment:{" "}
           {projectsQuery.error.message}
         </p>
-      ) : tasksQuery.isPending || projectsQuery.isPending ? (
+      ) : usersQuery.isError ? (
+        <p className="mt-5 text-red-700" role="alert">
+          Couldn’t load users for task assignment: {usersQuery.error.message}
+        </p>
+      ) : tasksQuery.isPending ||
+        projectsQuery.isPending ||
+        usersQuery.isPending ? (
         <div className="mt-5">
           <LoadingState label="Loading tasks…" />
         </div>
@@ -323,8 +342,8 @@ function TasksManager({ projectId }) {
                           </th>
                           <td className="px-3 py-4">{task.priority || "—"}</td>
                           <td className="px-3 py-4">{task.status || "—"}</td>
-                          <td className="px-3 py-4" title={task.assignee}>
-                            {formatUserId(task.assignee, userId)}
+                          <td className="px-3 py-4">
+                            {formatUserId(task.assignee, userId, users)}
                           </td>
                           <td className="px-3 py-4">
                             {project?.title || project?.name || "—"}
@@ -335,8 +354,8 @@ function TasksManager({ projectId }) {
                           <td className="whitespace-nowrap px-3 py-4">
                             {formatDate(task.dueDate)}
                           </td>
-                          <td className="px-3 py-4" title={task.createdBy}>
-                            {formatUserId(task.createdBy, userId)}
+                          <td className="px-3 py-4">
+                            {formatUserId(task.createdBy, userId, users)}
                           </td>
                           <td className="whitespace-nowrap px-3 py-4">
                             {formatDate(task.createdAt)}
@@ -391,6 +410,7 @@ function TasksManager({ projectId }) {
           onClose={closeModal}
           onSave={handleSave}
           projects={projects}
+          users={users}
           projectId={scopedProjectId}
           saving={saving}
           task={modalTask}

@@ -2,9 +2,11 @@ import NextAuth from "next-auth";
 import Credentials from "next-auth/providers/credentials";
 import crypto from "node:crypto";
 import { Buffer } from "node:buffer";
-import { readDatabase } from "./app/api/_lib/db.js";
+import { readDatabase, writeDatabase } from "./app/api/_lib/db.js";
 
 const ITERATIONS = 310000;
+const SESSION_MAX_AGE = 30 * 24 * 60 * 60;
+const SESSION_REFRESH_WINDOW = 24 * 60 * 60 * 1000;
 
 function hashPassword(password, salt) {
   return crypto
@@ -22,6 +24,13 @@ function passwordsMatch(left, right) {
 }
 
 export const { handlers, auth, signIn, signOut } = NextAuth({
+  session: {
+    strategy: "jwt",
+    maxAge: SESSION_MAX_AGE,
+  },
+  jwt: {
+    maxAge: SESSION_MAX_AGE,
+  },
   providers: [
     Credentials({
       name: "Email and password",
@@ -69,9 +78,62 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
       }
       return true;
     },
-    jwt({ token, user }) {
+    async jwt({ token, user }) {
       if (user) {
         token.userId = user.id;
+      }
+      if (typeof token.userId !== "string") {
+        return token;
+      }
+
+      const database = await readDatabase();
+      database.sessions ??= [];
+      const now = new Date();
+      const nowIso = now.toISOString();
+      if (typeof token.sessionId !== "string") {
+        token.sessionId = crypto.randomUUID();
+        database.sessions = database.sessions.filter(
+          (session) => Date.parse(session.expiresAt) > now.getTime(),
+        );
+        database.sessions.push({
+          sessionId: token.sessionId,
+          userId: token.userId,
+          createdAt: nowIso,
+          lastActiveAt: nowIso,
+          expiresAt: new Date(
+            now.getTime() + SESSION_MAX_AGE * 1000,
+          ).toISOString(),
+        });
+        await writeDatabase(database);
+        return token;
+      }
+
+      const activeSession = database.sessions.find(
+        (session) => session.sessionId === token.sessionId,
+      );
+      if (!activeSession) {
+        delete token.userId;
+        delete token.sessionId;
+        return token;
+      }
+
+      const expiresAt = Date.parse(activeSession.expiresAt);
+      if (!Number.isFinite(expiresAt) || expiresAt <= now.getTime()) {
+        database.sessions = database.sessions.filter(
+          (session) => session.sessionId !== token.sessionId,
+        );
+        await writeDatabase(database);
+        delete token.userId;
+        delete token.sessionId;
+        return token;
+      }
+
+      if (expiresAt - now.getTime() < SESSION_REFRESH_WINDOW) {
+        activeSession.lastActiveAt = nowIso;
+        activeSession.expiresAt = new Date(
+          now.getTime() + SESSION_MAX_AGE * 1000,
+        ).toISOString();
+        await writeDatabase(database);
       }
       return token;
     },
@@ -85,6 +147,19 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
         session.user.role = account?.role === "admin" ? "admin" : "user";
       }
       return session;
+    },
+  },
+  events: {
+    async signOut({ token }) {
+      if (typeof token?.sessionId !== "string") {
+        return;
+      }
+
+      const database = await readDatabase();
+      database.sessions = (database.sessions ?? []).filter(
+        (session) => session.sessionId !== token.sessionId,
+      );
+      await writeDatabase(database);
     },
   },
   pages: {

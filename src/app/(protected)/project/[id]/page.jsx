@@ -1,4 +1,4 @@
-import ProjectDetails from "../../../../src/views/ProjectDetails.jsx";
+import ProjectDetails from "../../../../views/ProjectDetails.jsx";
 
 export default async function Page({ params }) {
   const { id } = await params;

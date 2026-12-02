@@ -1,7 +1,7 @@
 import { auth } from "../../../auth.js";
 import { readDatabase } from "../../api/_lib/db.js";
 import { redirect } from "next/navigation";
-import AdminUsers from "../../../src/views/AdminUsers.jsx";
+import AdminUsers from "../../../views/AdminUsers.jsx";
 
 export default async function Page() {
   const session = await auth();

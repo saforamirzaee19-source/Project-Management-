@@ -19,6 +19,7 @@ function TaskModal({
   task,
   tasks,
   projects,
+  users,
   projectId,
   saving,
   error,
@@ -32,7 +33,11 @@ function TaskModal({
       ? {
           ...emptyTask,
           ...task,
-          assignee: task.assignee || "",
+          assignee: users.some(
+            (user) => String(user.userId) === String(task.assignee),
+          )
+            ? task.assignee
+            : "",
           projectId: fixedProjectId ?? task.projectId ?? "",
           parentId: task.parentId || "",
           dueDate: task.dueDate || "",
@@ -64,9 +69,12 @@ function TaskModal({
 
   function handleSubmit(event) {
     event.preventDefault();
-    const result = createTaskFormSchema(projects, tasks, task?.id).safeParse(
-      form,
-    );
+    const result = createTaskFormSchema(
+      projects,
+      tasks,
+      task?.id,
+      users,
+    ).safeParse(form);
     if (!result.success) {
       setFieldErrors(getFieldErrors(result.error.issues));
       return;
@@ -173,18 +181,24 @@ function TaskModal({
 
           <div className="grid gap-4 sm:grid-cols-2">
             <label className="block text-sm font-semibold">
-              Assignee (user ID)
-              <input
-                className="mt-2 w-full rounded-xl border border-[#6B352A]/30 px-4 py-3 font-normal outline-none focus:border-[#6B352A]"
+              Assignee
+              <select
+                className="mt-2 w-full rounded-xl border border-[#6B352A]/30 bg-white px-4 py-3 font-normal outline-none focus:border-[#6B352A]"
                 name="assignee"
                 onChange={handleChange}
                 aria-describedby={
                   fieldErrors.assignee ? "task-assignee-error" : undefined
                 }
                 aria-invalid={Boolean(fieldErrors.assignee)}
-                placeholder="Optional user ID"
                 value={form.assignee}
-              />
+              >
+                <option value="">Unassigned</option>
+                {users.map((user) => (
+                  <option key={user.userId} value={user.userId}>
+                    {user.displayName}
+                  </option>
+                ))}
+              </select>
               <FormFieldError
                 id="task-assignee-error"
                 message={fieldErrors.assignee}

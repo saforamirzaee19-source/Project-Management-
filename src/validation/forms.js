@@ -26,8 +26,9 @@ export const projectFormSchema = z.object({
     ),
 });
 
-export function createTaskFormSchema(projects, tasks, currentTaskId) {
+export function createTaskFormSchema(projects, tasks, currentTaskId, users) {
   const projectIds = new Set(projects.map((project) => String(project.id)));
+  const userIds = new Set(users.map((user) => String(user.userId)));
 
   return z
     .object({
@@ -49,6 +50,14 @@ export function createTaskFormSchema(projects, tasks, currentTaskId) {
           code: "custom",
           message: "Choose an available project.",
           path: ["projectId"],
+        });
+      }
+
+      if (task.assignee && !userIds.has(task.assignee)) {
+        context.addIssue({
+          code: "custom",
+          message: "Choose an available user.",
+          path: ["assignee"],
         });
       }
 
@@ -93,7 +102,7 @@ const displayNameSchema = z
 
 export const signInFormSchema = z.object({
   email: emailSchema,
-  password: passwordSchema,
+  password: z.string(),
 });
 
 export const signUpFormSchema = z.object({

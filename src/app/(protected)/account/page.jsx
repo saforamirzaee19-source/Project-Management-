@@ -1,4 +1,4 @@
-import Account from "../../../src/views/Account.jsx";
+import Account from "../../../views/Account.jsx";
 
 export default function Page() {
   return <Account />;

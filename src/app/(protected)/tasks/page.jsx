@@ -1,4 +1,4 @@
-import Tasks from "../../../src/views/Tasks.jsx";
+import Tasks from "../../../views/Tasks.jsx";
 
 export default function Page() {
   return <Tasks />;

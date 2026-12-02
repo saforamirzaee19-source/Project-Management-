@@ -1,6 +1,7 @@
 import { json, readDatabase, writeDatabase } from "../_lib/db.js";
 import { randomUUID } from "node:crypto";
 import { auth } from "../../../auth.js";
+import { validateAssignee } from "../_lib/tasks.js";
 
 function validateTask(task, projects) {
   if (!task || typeof task !== "object") {
@@ -38,6 +39,13 @@ export async function POST(request) {
   if (error) {
     return json({ error }, 400);
   }
+  const assigneeError = validateAssignee(
+    task.assignee,
+    database.accounts ?? [],
+  );
+  if (assigneeError) {
+    return json({ error: assigneeError }, 400);
+  }
 
   if (
     task.parentId &&
@@ -59,6 +67,7 @@ export async function POST(request) {
     id: task.id || randomUUID(),
     createdBy: session.user.id,
     title: task.title.trim(),
+    assignee: typeof task.assignee === "string" ? task.assignee.trim() : "",
     createdAt: task.createdAt || now,
     updatedAt: now,
     completedAt: task.status === "Completed" ? task.completedAt || now : null,

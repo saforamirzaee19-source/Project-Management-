@@ -10,7 +10,9 @@ const databasePath = path.join(root, "db.json");
 
 export async function readDatabase() {
   const contents = await fs.readFile(databasePath, "utf8");
-  return JSON.parse(contents);
+  const database = JSON.parse(contents);
+  database.sessions ??= [];
+  return database;
 }
 
 export async function writeDatabase(database) {

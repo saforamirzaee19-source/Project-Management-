@@ -1,5 +1,6 @@
 import { json, readDatabase, writeDatabase } from "../../_lib/db.js";
 import { auth } from "../../../../auth.js";
+import { validateAssignee } from "../../_lib/tasks.js";
 
 export async function PUT(request, { params }) {
   const session = await auth();
@@ -27,6 +28,13 @@ export async function PUT(request, { params }) {
   ) {
     return json({ error: "Choose an available project." }, 400);
   }
+  const assigneeError = validateAssignee(
+    task.assignee,
+    database.accounts ?? [],
+  );
+  if (assigneeError) {
+    return json({ error: assigneeError }, 400);
+  }
   if (
     task.parentId &&
     (String(task.parentId) === String(id) ||
@@ -48,6 +56,12 @@ export async function PUT(request, { params }) {
     ...previous,
     ...task,
     title: task.title.trim(),
+    assignee:
+      typeof task.assignee === "string"
+        ? task.assignee.trim()
+        : task.assignee === null
+          ? ""
+          : previous.assignee,
     updatedAt: now,
     completedAt:
       task.status === "Completed" ? previous.completedAt || now : null,
