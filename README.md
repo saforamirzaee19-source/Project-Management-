@@ -47,9 +47,9 @@ or remove administrator access for other users at `/admin`. Role changes are
 checked on the server; users cannot change their own role, and the last
 administrator cannot be demoted.
 
-The Projects page can be filtered by project owner or member. The Tasks page
-can be filtered by assignee or creator; both lists also retain their text
-search filter.
+The Projects page can be filtered by project owner or member and by a due-date
+range. The Tasks page can be filtered by assignee or creator and by a due-date
+range; both lists also retain their text search filter.
 
 ## Other commands
 
