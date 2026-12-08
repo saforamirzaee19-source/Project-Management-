@@ -61,3 +61,23 @@ export function deleteTask(id) {
     method: "DELETE",
   });
 }
+
+export async function getTaskComments(id, signal) {
+  const comments = await request(
+    `/api/tasks/${encodeURIComponent(id)}/comments`,
+    { signal },
+  );
+
+  if (!Array.isArray(comments)) {
+    throw new Error("The task comments API returned an invalid response.");
+  }
+
+  return comments;
+}
+
+export function createTaskComment(id, content) {
+  return request(`/api/tasks/${encodeURIComponent(id)}/comments`, {
+    method: "POST",
+    body: JSON.stringify({ content }),
+  });
+}

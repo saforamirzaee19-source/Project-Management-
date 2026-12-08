@@ -28,6 +28,9 @@ lerna-debug.log*
 
 # Local files
 *.local
+db.sqlite
+db.sqlite-shm
+db.sqlite-wal
 
 # TypeScript
 *.tsbuildinfo

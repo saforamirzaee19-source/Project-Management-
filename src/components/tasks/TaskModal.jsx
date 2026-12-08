@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import FormFieldError from "../FormFieldError.jsx";
+import TaskComments from "./TaskComments.jsx";
 import {
   createTaskFormSchema,
   getFieldErrors,
@@ -313,6 +314,7 @@ function TaskModal({
             </button>
           </div>
         </form>
+        {task && <TaskComments taskId={task.id} />}
       </section>
     </div>
   );

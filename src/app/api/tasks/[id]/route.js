@@ -113,6 +113,9 @@ export async function DELETE(request, { params }) {
   database.tasks = database.tasks.filter(
     (task) => String(task.id) !== String(id),
   );
+  database.comments = (database.comments ?? []).filter(
+    (comment) => String(comment.taskId) !== String(id),
+  );
   await writeDatabase(database);
   await sendNotificationEmails(notifications, recipients);
   return new Response(null, { status: 204 });
