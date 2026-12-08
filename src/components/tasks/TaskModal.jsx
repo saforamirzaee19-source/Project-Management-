@@ -98,6 +98,11 @@ function TaskModal({
   const fixedProject = projects.find(
     (project) => String(project.id) === fixedProjectId,
   );
+  const commentProject = task
+    ? projects.find(
+        (project) => String(project.id) === String(task.projectId),
+      )
+    : null;
 
   return (
     <div
@@ -314,7 +319,13 @@ function TaskModal({
             </button>
           </div>
         </form>
-        {task && <TaskComments taskId={task.id} />}
+        {task && (
+          <TaskComments
+            project={commentProject}
+            taskId={task.id}
+            users={users}
+          />
+        )}
       </section>
     </div>
   );

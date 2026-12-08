@@ -6,37 +6,108 @@ import {
   createTaskComment,
   getTaskComments,
 } from "../../services/tasks.js";
+import useCurrentUserId from "../../contexts/useCurrentUserId.js";
 import LoadingState from "../LoadingState.jsx";
+
+function getActiveMention(value, cursor) {
+  const start = value.lastIndexOf("@", cursor - 1);
+  if (
+    start < 0 ||
+    (start > 0 && !/\s/.test(value[start - 1]))
+  ) {
+    return null;
+  }
+
+  const query = value.slice(start + 1, cursor);
+  if (query.includes("@") || query.includes("\n")) {
+    return null;
+  }
+
+  return { start, end: cursor, query };
+}
 
 function formatDate(value) {
   const date = new Date(value);
   return Number.isNaN(date.getTime()) ? "—" : date.toLocaleString();
 }
 
-function TaskComments({ taskId }) {
+function TaskComments({ taskId, project, users }) {
   const queryClient = useQueryClient();
+  const currentUserId = useCurrentUserId();
   const [content, setContent] = useState("");
+  const [mentionedUserIds, setMentionedUserIds] = useState([]);
+  const [activeMention, setActiveMention] = useState(null);
   const queryKey = ["task-comments", taskId];
+  const projectMemberIds = new Set([
+    project?.owner,
+    project?.createdBy,
+    ...(Array.isArray(project?.members) ? project.members : []),
+  ].filter(Boolean).map(String));
+  const mentionableUsers = users.filter(
+    (user) =>
+      projectMemberIds.has(String(user.userId)) &&
+      String(user.userId) !== String(currentUserId),
+  );
+  const matchingUsers = activeMention
+    ? mentionableUsers.filter((user) =>
+        user.displayName
+          .toLocaleLowerCase()
+          .includes(activeMention.query.trim().toLocaleLowerCase()),
+      )
+    : [];
   const commentsQuery = useQuery({
     queryKey,
     queryFn: ({ signal }) => getTaskComments(taskId, signal),
   });
   const createMutation = useMutation({
-    mutationFn: (comment) => createTaskComment(taskId, comment),
+    mutationFn: (comment) =>
+      createTaskComment(taskId, comment.content, comment.mentionedUserIds),
     onSuccess: async (comment) => {
       queryClient.setQueryData(queryKey, (comments = []) => [
         ...comments,
         comment,
       ]);
       setContent("");
+      setMentionedUserIds([]);
+      setActiveMention(null);
       await queryClient.invalidateQueries({ queryKey });
     },
   });
 
+  function handleContentChange(event) {
+    const value = event.target.value;
+    setContent(value);
+    setActiveMention(getActiveMention(value, event.target.selectionStart));
+  }
+
+  function insertMention(user) {
+    if (!activeMention) {
+      return;
+    }
+
+    const mention = `@${user.displayName}`;
+    setContent(
+      `${content.slice(0, activeMention.start)}${mention} ${content.slice(activeMention.end)}`,
+    );
+    setMentionedUserIds((current) =>
+      current.includes(user.userId) ? current : [...current, user.userId],
+    );
+    setActiveMention(null);
+  }
+
   function handleSubmit(event) {
     event.preventDefault();
     if (content.trim()) {
-      createMutation.mutate(content);
+      const validMentionIds = mentionedUserIds.filter((userId) => {
+        const user = mentionableUsers.find(
+          (candidate) => String(candidate.userId) === String(userId),
+        );
+        return user && content.includes(`@${user.displayName}`);
+      });
+      createMutation.mutate({
+        content,
+        mentionedUserIds: validMentionIds,
+      });
     }
   }
 
@@ -108,10 +179,29 @@ function TaskComments({ taskId }) {
           className="min-h-24 w-full rounded-xl border border-[#6B352A]/30 px-4 py-3 font-normal outline-none focus:border-[#6B352A]"
           id="task-comment-content"
           maxLength={2000}
-          onChange={(event) => setContent(event.target.value)}
-          placeholder="Share an update or ask a question…"
+          onChange={handleContentChange}
+          placeholder="Share an update, ask a question, or type @ to mention a member…"
           value={content}
         />
+        {matchingUsers.length > 0 && (
+          <ul
+            aria-label="Project members to mention"
+            className="max-h-40 overflow-y-auto rounded-xl border border-[#6B352A]/20 bg-white p-1"
+          >
+            {matchingUsers.map((user) => (
+              <li key={user.userId}>
+                <button
+                  className="w-full rounded-lg px-3 py-2 text-left text-sm hover:bg-[#FFF1A6]"
+                  onClick={() => insertMention(user)}
+                  onMouseDown={(event) => event.preventDefault()}
+                  type="button"
+                >
+                  {user.displayName}
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
         {createMutation.isError && (
           <p className="text-sm text-red-700" role="alert">
             Couldn’t add comment: {createMutation.error.message}

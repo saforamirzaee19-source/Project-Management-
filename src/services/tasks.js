@@ -75,9 +75,9 @@ export async function getTaskComments(id, signal) {
   return comments;
 }
 
-export function createTaskComment(id, content) {
+export function createTaskComment(id, content, mentionedUserIds = []) {
   return request(`/api/tasks/${encodeURIComponent(id)}/comments`, {
     method: "POST",
-    body: JSON.stringify({ content }),
+    body: JSON.stringify({ content, mentionedUserIds }),
   });
 }
